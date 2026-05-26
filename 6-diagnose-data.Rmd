@@ -1,0 +1,200 @@
+---
+title: "0-making-prompts"
+author: "李代"
+date: "2023-08-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+source("function/f.R")
+library(pacman)
+p_load(qdapRegex, questionr, tidyverse)
+# n = 5
+# sub_path <- middle_dir %>% str_c("anes/")
+# 
+# read in data
+```
+
+# make different file into standard format for future use
+
+
+## Original data
+
+```{r}
+dt_original <- read_rds(glue("{middle_dir}dt_original.rds")) |> as.data.frame()
+
+file_list <- list.files(glue("{middle_dir}lidai/"), full.names = T, pattern = "-a")
+```
+
+
+## protect_environment
+```{r}
+keyword <- "protect_environment"
+start_of_question <- "Some people think.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+p_load(qdapRegex)
+
+t <- f_gpt$response %>% str_c(collapse = "") %>% str_split("\\|") %>% unlist()
+
+class(t)
+
+tt <- t %>% str_extract(".*?, ")
+logprob <- t %>% str_extract("logprobs:.*") %>% 
+  str_remove("logprobs:") %>% 
+  str_remove(" ") %>% as.numeric()
+
+
+prob <- exp(logprob) %>% round(4)
+
+dgpt <- data.frame(token = tt,
+                   prob) %>% arrange(desc(prob))
+
+
+dgpt %>% head(100)
+
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+## help_blacks
+```{r}
+keyword <- "help_blacks"
+start_of_question <- "Some people feel.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+## less_defense
+```{r}
+keyword <- "less_defense"
+start_of_question <- "Some people believe.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+## medical_insurance
+```{r}
+keyword <- "medical_insurance"
+start_of_question <- "There is much concern.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+
+## gay_marriage
+```{r}
+keyword <- "gay_marriage"
+start_of_question <- "Which comes closest to your view.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,141 @@
+---
+title: "0-making-prompts"
+author: "李代"
+date: "2023-08-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+source("function/f.R")
+library(pacman)
+p_load(qdapRegex, questionr, tidyverse)
+
+```
+
+# read in data
+
+```{r}
+keyword <- "abortion"
+n = 1
+m = 4
+# dt_all <- read_rds(glue("{middle_dir}dt_{keyword}.rds")) 
+# dt <- get_dt_pred_n_m(dt_all, n, m)
+
+```
+
+
+```{r}
+# from m layer vars to predict n layer vars.
+# output should be a dataframe with choose prob source, mark prediction from how many vars
+
+get_dt_pred_n_m <- function(dt_all, n, m){
+  
+  cov_pool <- c("pred_from",
+                "sex", "race", "education", "religion")[1:(n+1)]
+  d_m <- dt_all  %>% 
+    subset(layer == m) 
+  d_m$pred_from = m
+  
+  d_n_by_m <- d_m %>%
+  group_by(across(all_of(c(cov_pool, "choose", "source")))) %>%
+  summarise(prob = wtd.mean(prob, weights = wt)) %>% as.data.frame()
+  
+  d_n_by_m$layer <- n
+
+  return(d_n_by_m)
+
+  }
+
+# link d_n_by_m with its weight
+wt <- read_rds(glue("{middle_dir}wt_at_every_level.rds"))
+
+add_wt_to_pred <- function(dt, wt){
+  old<-colnames(dt)
+  wt <- wt %>% add_covariates()
+  wt$layer <- 4 - rowSums(is.na(wt[,c("sex", "race", "education", "religion")]))
+  out <- dt %>% left_join(wt)
+  out <- out %>% select(all_of(c(old, "wt", "whoareyou")))
+  return(out)
+}
+
+get_vr_accuracy_pred <- function(keyword, n, m){
+  dt_all <- read_rds(glue("{middle_dir}dt_{keyword}.rds")) 
+  wt <- read_rds(glue("{middle_dir}wt_at_every_level.rds"))
+  
+  dt_pred <- get_dt_pred_n_m(dt_all, n, m)
+  dt_pred <- dt_pred %>% add_wt_to_pred(wt)
+
+dt_target <- dt_all %>% 
+  subset(source == "ANES") %>% 
+  subset(layer == n)
+dt_target$p <- dt_target$prob
+dt_target <- dt_target%>% select(all_of(c("whoareyou", "choose", "p")))
+
+  
+d1 <- get_VR(dt_pred)
+d2 <- get_accuracy_for_one(dt_pred, dt_target)
+dt <- full_join(d1, d2)
+
+out <- get_answer_with_mode(dt) %>% rbind(dt)
+out$from <- m
+out$layer <- n
+  
+  return(out)
+}
+
+
+# add_wt_to_pred(dt, wt)
+  
+get_p_pred_n_m_all <- function(keyword, n, m){
+  dt_all <- read_rds(glue("{middle_dir}dt_{keyword}.rds")) 
+
+  out <- data.frame()
+  for (m in n:m) {
+    temp <- get_dt_pred_n_m(dt_all, n, m)
+    out <- out %>% rbind(temp)
+  }
+  out <- out %>% unique() %>% as.data.frame()
+  return(out)
+}
+```
+
+# get col plots data
+```{r}
+
+keyword <- "abortion"
+n = 0
+m = 4
+# get_vr_accuracy_pred(keyword, n, m) 
+
+##########################
+s_pool <- c("abortion", 
+            "immig",
+            "gay_marriage",
+            "less_defense",
+            "medical_insurance",
+            "help_blacks",
+            "protect_environment")
+
+n = 0
+m = 4
+
+out <- data.frame()
+for (keyword in s_pool) {
+  dt <- get_p_pred_n_m_all(keyword, n, m)
+  dt$keyword <- keyword
+  
+  out <- out %>% rbind(dt)
+
+}
+
+# ggplot(out %>% subset(keyword == "abortion"), aes(x = pred_from, y = prob, fill = choose)) + geom_col() +  facet_wrap(vars(source))
+
+
+saveRDS(out, glue("{middle_dir}p_pred_n_{n}_all.rds"))
+
+
+
+```
+

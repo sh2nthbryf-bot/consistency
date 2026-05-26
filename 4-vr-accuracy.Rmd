@@ -1,0 +1,187 @@
+---
+title: "0-making-prompts"
+author: "李代"
+date: "2023-08-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+source("function/f.R")
+library(pacman)
+p_load(qdapRegex, questionr, tidyverse)
+# n = 5
+# sub_path <- middle_dir %>% str_c("anes/")
+# 
+# read in data
+```
+
+
+
+
+# main: variation ratio and accuracy
+
+```{r}
+
+# given a dt with colnames: whoareyou choose prob source, get VR
+# 
+# get_VR <- function(dt_all){
+# 
+# dt_group <- dt_all %>% 
+#   group_by(across(all_of(c("whoareyou", "source")))) %>%
+#   summarise(VR = 1- max(prob)) 
+# 
+# return(dt_group)
+#   
+# }
+# 
+# # calculate accuracy for a given dt with colnames: whoareyou choose prob source
+# # dt_target: whoareyou choose p
+# get_accuracy_for_one <- function(dt_all, dt_target){
+#   dt_all <- dt_all %>% select(whoareyou, choose, prob, source)
+#   dt_all_with_anes <- dt_all %>% left_join(dt_target)
+#   dt_all_with_anes$pq <- dt_all_with_anes$p * dt_all_with_anes$prob
+#   
+#   dt_all_with_anes <- dt_all_with_anes %>% select(whoareyou, choose, pq, source)
+#   out <- dt_all_with_anes %>% 
+#   group_by(across(all_of(c("whoareyou", "source")))) %>%
+#   summarise(accuracy = sum(pq, na.rm = T)) 
+#   
+#   return(out)
+# }
+# 
+# 
+# get_answer_with_mode <- function(dt){
+#   dt_1 <- dt %>% subset(source == "ANES")
+#   dt_1$accuracy <- 1- dt_1$VR
+#   dt_1$source <- "Answer with Mode"
+#   dt_1$VR <- 0
+#   return(dt_1)
+# }
+# 
+# 
+# get_vr_accuracy <- function(keyword, n){
+#   
+# dt_all <- read_rds(glue("{middle_dir}dt_{keyword}.rds")) %>% 
+#   subset(layer == n)
+# 
+# dt_target <- dt_all %>% subset(source == "ANES")
+# dt_target$p <- dt_target$prob
+# dt_target <- dt_target%>% select(all_of(c("whoareyou", "choose", "p")))
+# 
+# 
+# d1 <- get_VR(dt_all)
+# d2 <- get_accuracy_for_one(dt_all, dt_target)
+# dt <- full_join(d1, d2)
+# 
+# out <- get_answer_with_mode(dt) %>% rbind(dt)
+# 
+#   return(out)
+# }
+# 
+# 
+
+
+
+```
+
+# get vr and accuracy for all layers and all questions
+
+```{r}
+
+q_pool <- c("abortion", 
+            "immig",
+            "gay_marriage",
+            "less_defense",
+            "medical_insurance",
+            "help_blacks",
+            "protect_environment")
+
+for (j in 1:4) {
+  for (keyword in q_pool) {
+  dt <- get_vr_accuracy(keyword, n = j)
+  saveRDS(dt, glue("{middle_dir}vr_accuracy_{j}_{keyword}.rds"))
+  }
+}
+```
+
+# check if data are correct
+
+```{r}
+# keyword = "protect_environment"
+# j = 4
+# 
+# dt <- read_rds(glue("{middle_dir}vr_accuracy_{j}_{keyword}.rds"))
+# 
+# nrow(dt)/6
+# max(dt$accuracy)
+# max(dt$VR)
+# 
+# ggplot(dt, aes(x = accuracy))  + geom_histogram()
+
+```
+
+
+
+# do the descriptive table for layer 4
+
+```{r}
+s_pool <- c("abortion", 
+            "immig",
+            "gay_marriage",
+            "less_defense",
+            "medical_insurance",
+            "help_blacks",
+            "protect_environment")
+
+n = 4
+############
+# keyword <- s_pool[1]
+# 
+# 
+# wt <- read_rds(glue("{middle_dir}wt_at_every_level.rds"))
+# 
+# dt <- read_rds(glue("{middle_dir}vr_accuracy_{n}_{keyword}.rds"))
+#   dt_tb <- dt %>% left_join(wt)
+#   dt_tb$keyword <- keyword
+# 
+#   dt_tb %>%
+#   group_by(source, keyword) %>%
+#   summarise(unweighted_accuracy = mean(accuracy)) 
+#   
+
+  
+  
+wt <- read_rds(glue("{middle_dir}wt_at_every_level.rds"))
+  
+########
+
+out <- data.frame()
+
+for (keyword in s_pool) {
+  dt <- read_rds(glue("{middle_dir}vr_accuracy_{n}_{keyword}.rds"))
+  dt_tb <- dt %>% left_join(wt)
+  dt_tb$keyword <- keyword
+  out <- out%>% rbind(dt_tb)
+
+}
+
+out_wrap_unweighted <- out %>%
+  group_by(source, keyword) %>%
+  summarise(unweighted_accuracy = mean(accuracy)) 
+
+out_wrap_weighted <- out %>%
+  group_by(source, keyword) %>%
+  summarise(weighted_accuracy = wtd.mean(accuracy, weights = wt)) 
+
+out_wrap <- left_join(out_wrap_unweighted,
+                      out_wrap_weighted) %>% arrange(keyword)
+saveRDS(out_wrap, glue("{middle_dir}accuracy_n_{n}.rds"))
+
+
+
+
+
+```
+
