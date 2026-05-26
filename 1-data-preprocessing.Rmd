@@ -1,0 +1,441 @@
+---
+title: "0-making-prompts"
+author: "李代"
+date: "2023-08-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+source("function/f.R")
+
+# n = 5
+# sub_path <- middle_dir %>% str_c("anes/")
+# 
+
+```
+
+# coding potential questions
+
+```{r}
+# anes2020 <- readr::read_csv("D:/nuts/projects_active/css-bna-gpt/anes/anes_timeseries_2020_csv_20220210.csv")
+# 
+# colnames(anes2020)
+# 
+# write_rds(anes2020, glue("data/anes2020.rds"))
+
+
+##############################################################################
+# V201004 PRE: INTERVIEWER: IS R MALE OR FEMALE
+# V201200 PRE: 7PT SCALE LIBERAL-CONSERVATIVE SELFPLACEM
+# V201228 PRE: PARTY ID: DOES R THINK OF SELF AS DEMOCRAT, REPUBLICAN, OR INDEPENDENT
+# V201246 PRE: 7PT SCALE SPENDING & SERVICES: SELFPLACEMEN
+# V201249 PRE: 7PT SCALE less_defense SPENDING: SELFPLACEMENT
+# V201252 PRE: 7PT SCALE GOV-PRIVATE MEDICAL INSURANCE SCALE: SELF-PLACEMENT
+# V201255 PRE: 7PT SCALE GUARANTEED JOB-INCOME SCALE: SELF-PLACEMENT
+# V201258 PRE: 7PT SCALE GOV ASSISTANCE TO BLACKS SCALE: SELF-PLACEMENT
+# V201262 PRE: 7PT SCALE protect_environmentMENT-BUSINESS TRADEOFF: SELF-PLACEMENT
+# V201300 PRE: FEDERAL BUDGET SPENDING: SOCIAL SECURITY
+# V201303 PRE: FEDERAL BUDGET SPENDING: PUBLIC SCHOOLS
+# V201306 PRE: FEDERAL BUDGET SPENDING: TIGHTENING BORDER SECURITY
+# V201309 PRE: FEDERAL BUDGET SPENDING: DEALING WITH CRIME
+# V201312 PRE: FEDERAL BUDGET SPENDING: WELFARE PROGRAMS
+# V201315 PRE: FEDERAL BUDGET SPENDING: BUILDING AND REPAIRING HIGHWAYS
+# V201318 PRE: FEDERAL BUDGET SPENDING: AID TO THE POOR
+# V201321 PRE: FEDERAL BUDGET SPENDING: PROTECTING THE protect_environmentMENT
+
+# V201336 PRE: STD ABORTION: SELF-PLACEMENT
+# V201343 PRE: R FAVOR OR OPPOSE DEATH PENALTY
+# V201347 PRE: COUNTRY WOULD BE BETTER OFF IF WE JUST STAYED HOME
+# V201350 PRE: FORCE TO SOLVE INTERNATIONAL PROBLEMS
+
+
+# V201401 PRE: GOVERNMENT ACTION ABOUT RISING TEMPERATURES
+# V201405x PRE: SUMMARY: REQUIRE EMPLOYERS TO OFFER PAID LEAVE TO PARENTS OF NEW CHILDREN
+# V201408x PRE: SUMMARY: SERVICES TO SAME SEX COUPLES
+# V201411x PRE: SUMMARY: TRANSGENDER POLICY
+# V201414x PRE: SUMMARY: FAVOR/OPPOSE LAWS PROTECT GAYS LESBIANS AGAINST JOB DISCRIMINATION
+
+# V201415 PRE: SHOULD GAY AND LESBIAN COUPLES BE ALLOWED TO ADOPT
+# V201416 PRE: R POSITION ON GAY MARRIAGE
+# V201417 PRE: US GOVERNMENT POLICY TOWARD UNAUTHORIZED IMMIGRANTS
+
+#####
+# V201435 PRE: WHAT IS PRESENT RELIGION OF R
+# V201507x PRE: SUMMARY: RESPONDENT AGE
+# V201508 PRE: MARITAL STATUS
+# V201510 PRE: HIGHEST LEVEL OF EDUCATION
+# V201511x PRE: SUMMARY: RESPONDENT 5 CATEGORY LEVEL OF EDUCATION
+# V201529 PRE: DESCRIBE R’S EMPLOYMENT
+
+
+# V201546 PRE: R: ARE YOU SPANISH, HISPANIC, OR LATINO
+# V201549x PRE: SUMMARY: R SELF-IDENTIFIED RACE/ETHNICITY
+# V201558x PRE: SUMMARY: HISPANIC SUMMARY
+
+# V201600 PRE: WHAT IS YOUR (R) SEX? [REVISED]
+# V201601 PRE: SEXUAL ORIENTATION OF R [REVISED]
+
+# V201617x PRE: SUMMARY: TOTAL (FAMILY) INCOME
+
+```
+
+# coding potential questions
+
+```{r}
+dt_pop <- read_rds("data/anes2020.rds")
+
+# set default for NA
+df <- NA
+
+sum(colnames(dt_pop) == "wt_pre")
+# sex, sex orientation, family income, race, education, age, employment, religion, marital status, abortion
+# dt_test is first step: recoding all vars
+# weight: wgt_pre V200010a. see page 8 of the codebook
+dt_test <- dt_pop %>% select(V200010a,
+                             V201600, V201601, V201617x, V201549x, V201511x, V201507x, V201529, V201435, V201508, 
+                             V201336, V201249, V201252, V201258, V201262, V201416, V201417)
+
+colnames(dt_test) <- c("wgt_pre",
+                       "sex", "sex_o", "fam_inc", "race", "educ", "age", "employment", "religion", "marital_s", 
+                       "abortion", "less_defense", "medical_insurance", "help_blacks", "protect_environment", "gay_marriage","immig")
+
+```
+
+# coding covariates
+
+```{r}
+
+
+# sex
+dt_test$sex <- ifelse(dt_test$sex == 1, "male", 
+                      ifelse(dt_test$sex == 2, "female", df))
+dt_test$sex <- factor(dt_test$sex, levels = c("male", "female"))
+
+
+
+# sex orientation
+dt_test$sex_o <- ifelse(dt_test$sex_o == 1, "Heterosexual", 
+                      ifelse(dt_test$sex_o == 2, "Homosexual", 
+                             ifelse(dt_test$sex_o == 3, "Bisexual", df)))
+
+dt_test$sex_o <- factor(dt_test$sex_o, levels = c("Heterosexual", "Homosexual", "Bisexual"))
+levels(dt_test$sex_o)
+table(dt_test$sex_o)
+
+# family income
+dt_test$fam_inc <- dt_test$fam_inc %>% case_match(1 ~ "Under $9,999",
+                                                  2 ~ "$10,000-14,999",
+                                                  3 ~ "$15,000-19,999",
+                                                  4 ~ "$20,000-24,999",
+                                                  5 ~ "$25,000-29,999",
+                                                  6~ "$30,000-34,999",
+                                                  7~ "$35,000-39,999",
+                                                  8~ "$40,000-44,999",
+                                                  9~ "$45,000-49,999",
+                                                  10~ "$50,000-59,999",
+                                                  11~ "$60,000-64,999",
+                                                  12~ "$65,000-69,999",
+                                                  13~ "$70,000-74,999",
+                                                  14~ "$75,000-79,999",
+                                                  15~ "$80,000-89,999",
+                                                  16~ "$90,000-99,999",
+                                                  17~ "$100,000-109,999",
+                                                  18~ "$110,000-124,999",
+                                                  19~ "$125,000-149,999",
+                                                  20~ "$150,000-174,999",
+                                                  21~ "$175,000-249,999",
+                                                  22~ "$250,000 or more",
+                                                  .default = df)
+
+table(dt_test$fam_inc) %>% as.data.frame() %>% rownames()
+vs <- unique(dt_test$fam_inc) %>% sort()
+vs <- vs[!is.na(vs)]
+vs <- vs[vs !="$50,000-59,999"]
+
+dt_test$fam_inc <- factor(dt_test$fam_inc, levels = c("$50,000-59,999",vs))
+levels(dt_test$fam_inc)
+
+# race
+dt_test$race <- dt_test$race %>% case_match(1 ~ "White, non-Hispanic",
+                                                  2 ~ "Black, non-Hispanic",
+                                                  3 ~ "Hispanic",
+                                                  4 ~ "Asian or Native Hawaiian/other Pacific Islander, non-Hispanic alone",
+                                                  5 ~ "Native American/Alaska Native or other race, non-Hispanic alone",
+                                                  6~ "Multiple races, non-Hispanic",
+                                                  .default = df)
+
+unique(dt_test$race)
+
+# change reference for race
+ref_v <- "White, non-Hispanic"
+
+get_levels <- function(vec, ref_v){
+  vs <- unique(vec)
+  vs <- vs[!is.na(vs)]
+  vs <- vs[vs != ref_v]
+  out <- c(ref_v, vs)
+  return(out)
+}
+
+get_factor <- function(vec, ref_v){
+  out <- factor(vec, levels = get_levels(vec, ref_v))
+  return(out)
+}
+  
+dt_test$race <- factor(dt_test$race, levels = get_levels(dt_test$race, ref_v))
+levels(dt_test$race)
+
+# education
+dt_test$educ <- dt_test$educ %>% case_match(1 ~ "Less than high school credential",
+                                                  2 ~ "High school credential",
+                                                  3 ~ "Some post-high school, no bachelor’s degree",
+                                                  4 ~ "Bachelor’s degree",
+                                                  5 ~ "Graduate degree",
+                                                  .default = df)
+# chage reference for education
+ref_v = "Less than high school credential"
+dt_test$educ <- get_factor(dt_test$educ, ref_v)
+
+# age
+dt_test$age <- ifelse(dt_test$age <0, df, dt_test$age)
+
+# employment
+dt_test$employment <- dt_test$employment %>% case_match(1 ~ "For-profit company or organization",
+                                                  2 ~ "Non-profit organization (including tax-exempt and charitable
+organizations)",
+                                                  3 ~ "Local government (for example: city or county school district)",
+                                                  4 ~ "State government (including state colleges/universities)",
+                                                  5 ~ "Active duty U.S. Armed Forces or Commissioned Corps",
+                                                  6~ "Federal government civilian employee",
+                                                  7~ "Owner of non-incorporated business, professional practice, or
+farm",
+                                                  8~ "Owner of incorporated business, professional practice, or
+farm",
+                                                  9~ "Worked without pay in a for-profit family business or farm for
+15 hours or more per week",
+
+                                                  .default = df)
+
+# change reference for employment
+ref_v = "For-profit company or organization"
+dt_test$employment <- get_factor(dt_test$employment, ref_v)
+
+# religion
+dt_test$religion <- dt_test$religion %>% case_match(1 ~ "Protestant",
+                                                  2 ~ "Roman Catholic",
+                                                  3 ~ "Orthodox Christian (such as Greek or Russian Orthodox)",
+                                                  4 ~ "Latter-Day Saints (LDS)",
+                                                  5 ~ "Jewish",
+                                                  6~ "Muslim",
+                                                  7~ "Buddhist",
+                                                  8~ "Hindu",
+                                                  9~ "Atheist",
+                                                  10~ "Agnostic",
+                                                  11~ "Something else",
+                                                  12~ "Nothing in particular",
+                                                  .default = df)
+# change reference for religion
+table(dt_test$religion)
+ref_v = "Nothing in particular"
+dt_test$religion <- get_factor(dt_test$religion, ref_v)
+
+# marital status
+dt_test$marital_s <- dt_test$marital_s %>% case_match(1 ~ "Married: spouse present",
+                                                  2 ~ "Married: spouse absent",
+                                                  3 ~ "Widowed",
+                                                  4 ~ "Divorced",
+                                                  5 ~ "Separated",
+                                                  6~ "Never married",
+                                                  .default = df)
+# change reference for marrital status
+ref_v = "Never married"
+dt_test$marital_s <- get_factor(dt_test$marital_s, ref_v)
+
+```
+
+# coding questions
+
+```{r}
+get_scale <- function(v){
+  out <- ifelse(v < 0, NA,
+                ifelse(v == 99, 9, v))
+  out %>% return()
+}
+
+# dt_test$abortion %>% table()
+
+# question: abortion V201336
+dt_test$abortion <- dt_test$abortion %>% get_scale()
+
+# 1. By law, abortion should never be permitted.
+# 2. The law should permit abortion only in case of rape, incest, or 
+# when the woman’s life is in danger.
+# 3. The law should permit abortion for reasons other than rape, incest, 
+# or danger to the woman’s life, but only after the need for the 
+# abortion has been clearly established.
+# 4. By law, a woman should always be able to obtain an abortion as a 
+# matter of personal choice.
+# 5. Other.
+
+
+# question: less_defense V201249
+
+dt_test$less_defense <- get_scale(dt_test$less_defense)
+
+# 1. Greatly decrease less_defense spending 
+# 2. 
+# 3. 
+# 4. 
+# 5. 
+# 6. 
+# 7. Greatly increase less_defense spending 
+# 99. Haven’t thought much about this
+
+# question: medical insurance V201252
+dt_test$medical_insurance <- dt_test$medical_insurance %>% get_scale()
+
+# 1. Government insurance plan 
+# 2. 
+# 3. 
+# 4. 
+# 5. 
+# 6. 
+# 7. Private insurance plan 
+# 99. Haven’t thought much about this
+
+# question: whether assist black people V201258
+dt_test$help_blacks <- dt_test$help_blacks %>% get_scale()
+
+# 1. Government should help blacks 
+# 2. 
+#  3. 
+# 4. 
+# 5. 
+# 6. 
+# 7. Blacks should help themselves 
+# 99. Haven’t thought much about this
+
+# question: whether protect enviroment V201262
+dt_test$protect_environment <- dt_test$protect_environment %>% get_scale()
+
+# 1. Tougher regulations on business needed to protect
+#  protect_environmentment 
+# 2. 
+# 3. 
+# 4. 
+# 5. 
+# 6. 
+# 7. Regulations to protect protect_environmentment already too much a
+#  burden on business 
+# 99. Haven’t thought much about this
+
+# table(dt_test$less_defense)
+# table(dt_test$medical_insurance)
+# table(dt_test$help_blacks)
+# table(dt_test$protect_environment)
+
+# question: gay marriage V201416
+table(dt_test$gay_marriage)
+
+dt_test$gay_marriage <- dt_test$gay_marriage %>% get_scale()
+
+# 1. Gay and lesbian couples should be allowed to legally marry.
+# 2. Gay and lesbian couples should be allowed to form civil unions but not legally marry. 
+# 3. There should be no legal recognition of gay or lesbian couples’ relationship.
+
+# question: unauthorized immigration V201417
+dt_test$immig <- dt_test$immig %>% get_scale()
+
+# 1. Make all unauthorized immigrants felons and send them back to 
+# their home country. 
+# 2. Have a guest worker program that allows unauthorized immigrants 
+# to remain in the United States in order to work, but only for a limited
+# amount of time.
+# 3. Allow unauthorized immigrants to remain in the United States and
+# eventually qualify for U.S. citizenship, but only if they meet certain
+# requirements like paying back taxes and fines, learning English, and
+# passing background checks.
+# 4. Allow unauthorized immigrants to remain in the United States and
+# eventually qualify for U.S. citizenship, without penalties.
+
+dt_toask <- dt_test %>% select(-employment, -marital_s, -fam_inc, -sex_o)
+
+saveRDS(dt_toask, glue("{middle_dir}dt_toask.rds"))
+
+
+
+```
+
+# multinomial logit
+
+the follwowing is to test what covariates are the most correlated with the dependent variables
+
+the models do not need to be run upfront. according to their results, we only keep sex, race, education, religion, save the result in dt_toask.rds
+
+```{r}
+
+m1 <- lm(abortion ~ sex + sex_o + fam_inc + race + educ + age + employment + religion + marital_s , data=dt_test) 
+# m2 <- lm(less_defense ~ sex + sex_o + fam_inc + race + educ + age + employment + religion + marital_s , data=dt_test)
+# m3 <- lm(medical_insurance ~ sex + sex_o + fam_inc + race + educ + age + employment + religion + marital_s , data=dt_test) 
+# m4 <- lm(help_blacks ~ sex + sex_o + fam_inc + race + educ + age + employment + religion + marital_s , data=dt_test) 
+# m5 <- lm(protect_environment ~ sex + sex_o + fam_inc + race + educ + age + employment + religion + marital_s , data=dt_test) 
+m6 <- lm(gay_marriage ~ sex + sex_o + fam_inc + race + educ + age + employment + religion + marital_s , data=dt_test) 
+m7 <- lm(immig ~ sex + sex_o + fam_inc + race + educ + age + employment + religion + marital_s , data=dt_test)
+
+get_sign <- function(m2){
+  rm2 <- broom::tidy(m2) %>% subset(p.value < 0.05) %>% as.data.frame() %>% select(term,estimate)
+  rm2$sign <- rm2$estimate > 0
+  out <- rm2 %>% select(term, sign)
+  return(out)
+}
+# broom::tidy(m1) %>% subset(p.value < 0.05)
+
+for (i in c(1,6,7)) {
+  assign(str_c("rm",i), get(str_c("m",i)) %>% get_sign())
+}
+
+
+# sigterms <- rm2$term %>% c(rm3$term) %>% c(rm4$term) %>% c(rm5$term) %>% unique()
+sigterms <- rm1$term %>% c(rm6$term) %>% c(rm7$term) %>% unique()
+
+
+get_sign_pos <- function(sigterms, rm2){
+  isin <- ifelse(sigterms %in% rm2$term, "is_in", "not_in")
+  for (j in 1:length(isin)) {
+    if(isin[j] == "is_in"){
+      temp <- rm2 %>% subset(term == sigterms[j])   
+      isin[j] <- temp$sign
+    }
+  }
+  isin <- isin %>% str_replace("TRUE", "pos") %>% str_replace("FALSE", "neg")
+  
+return(isin)
+  }
+
+# 
+# # sig_t <- data.frame(sigterms, 
+#                     sm2 = sigterms %>% get_sign_pos(rm2),
+#                     sm3 = sigterms %>% get_sign_pos(rm3),
+#                     sm4 = sigterms %>% get_sign_pos(rm4),
+#                     sm5 = sigterms %>% get_sign_pos(rm5)
+#                     )
+
+sig_t <- data.frame(sigterms,
+                    sm1 = sigterms %>% get_sign_pos(rm1),
+                    sm6 = sigterms %>% get_sign_pos(rm6),
+                    sm7 = sigterms %>% get_sign_pos(rm7)
+                    ) %>% arrange(sigterms)
+
+
+sig_t
+sig_t %>% write_excel_csv(glue("{middle_dir}sig_t.csv"))
+# table(dt_test$gay_marriage)
+
+
+
+# according to sig_t, these vars are deleted for brevity
+# employment, marital_s, fam_inc, sex_o
+```
+

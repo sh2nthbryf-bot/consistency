@@ -1,0 +1,281 @@
+---
+title: "0-making-prompts"
+author: "李代"
+date: "2023-08-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+source("function/f.R")
+library(pacman)
+p_load(qdapRegex, questionr, tidyverse)
+# n = 5
+# sub_path <- middle_dir %>% str_c("anes/")
+# 
+# read in data
+```
+
+# make different file into standard format for future use
+
+
+## Original data
+
+```{r}
+dt_original <- read_rds(glue("{middle_dir}dt_original.rds")) |> as.data.frame()
+
+file_list <- list.files(glue("{middle_dir}lidai/"), full.names = T, pattern = "-a")
+```
+
+# get weights for every prompt persona
+
+```{r}
+get_wt <- function(dt_original, v){
+  wt_p_1_var <- dt_original$wgt_pre %>% 
+  tapply(v, sum, na.rm = T) %>% 
+  as.data.frame() %>% rownames_to_column()
+colnames(wt_p_1_var) <- c("whoareyou", "wt")
+return(wt_p_1_var)
+}
+
+wt_p_1_var <- get_wt(dt_original, dt_original$p_1_var)
+
+wt_p_2_var <- get_wt(dt_original, dt_original$p_2_var)
+
+wt_p_3_var <- get_wt(dt_original, dt_original$p_3_var)
+
+wt_p_4_var <- get_wt(dt_original, dt_original$p_4_var)
+
+wt_p_0_var <- get_wt(dt_original, dt_original$p_0_var)
+
+
+wt <- rbind(wt_p_1_var,
+            wt_p_2_var,
+            wt_p_3_var,
+            wt_p_4_var,
+            wt_p_0_var)
+
+saveRDS(wt, glue("{middle_dir}wt_at_every_level.rds"))
+```
+
+```{r}
+wt <- read_rds(glue("{middle_dir}wt_at_every_level.rds"))
+dt_original %>% colnames()
+
+```
+
+
+# handel every keyword
+
+## abortion
+```{r}
+keyword <- "abortion"
+start_of_question <- "There has.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_abortion-a.csv")  )
+t2 <- read_csv(glue("{middle_dir}lidai/q_abortion_extended-a.csv"))
+
+t2 <- t2 %>% subset(whoareyou %>% is.na() == F)
+
+f_gpt <- rbind(t1, t2)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/q_abortion-a_llama_raw.csv"))
+t4 <- read_csv(glue("{middle_dir}lidai/q_abortion_extended-a_llama_raw.csv"))
+
+
+t5 <- read_csv(glue("{middle_dir}lidai/q0_llama_raw_wo_Others.csv")) %>% subset(prompt %>% str_detect("abortion"))
+
+f_llama <- rbind(t3, t4, t5) 
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+```
+
+## immig
+```{r}
+
+keyword <- "immig"
+start_of_question <- "There has.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}-a.csv")  )
+t2 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_extended-a.csv"))
+
+f_gpt <- rbind(t1, t2)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/q_{keyword}-a_llama_raw.csv"))
+t4 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_extended-a_llama_raw_wo_Others.csv"))
+t5 <- read_csv(glue("{middle_dir}lidai/q0_llama_raw_wo_Others.csv")) %>% subset(prompt %>% str_detect("unauthorized"))
+f_llama <- rbind(t3, t4,t5) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+## protect_environment
+```{r}
+keyword <- "protect_environment"
+start_of_question <- "Some people think.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+## help_blacks
+```{r}
+keyword <- "help_blacks"
+start_of_question <- "Some people feel.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+## less_defense
+```{r}
+keyword <- "less_defense"
+start_of_question <- "Some people believe.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+## medical_insurance
+```{r}
+keyword <- "medical_insurance"
+start_of_question <- "There is much concern.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+
+## gay_marriage
+```{r}
+keyword <- "gay_marriage"
+start_of_question <- "Which comes closest to your view.*"
+
+# get gpt results manually
+t1 <- read_csv(glue("{middle_dir}lidai/q_{keyword}_all-a.csv")  )
+
+f_gpt <- rbind(t1)
+
+# get llama results manually
+t3 <- read_csv(glue("{middle_dir}lidai/SI_q_{keyword}_all_llama_raw.csv"))
+
+f_llama <- rbind(t3) 
+
+
+dt <- get_prob_data(keyword, 
+                             start_of_question, 
+                             f_gpt, 
+                             f_llama, 
+                             dt_original,
+                             wt)
+
+saveRDS(dt, glue("{middle_dir}dt_{keyword}.rds"))
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+

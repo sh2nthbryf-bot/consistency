@@ -1,0 +1,166 @@
+---
+title: "0-making-prompts"
+author: "李代"
+date: "2023-08-15"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+source("function/f.R")
+
+# n = 5
+# sub_path <- middle_dir %>% str_c("anes/")
+
+# read in data
+dt_toask <- read_rds(glue("{middle_dir}dt_toask.rds"))
+
+```
+
+# generate prompts: persona = four vars
+
+there are four vars: sex, race, education, religion.
+
+# ask llm as personas
+
+```{r}
+
+context <- "You are a US citizen with voting rights. It is year 2020. You are responding to a survey."
+
+# (nlevels(dt_toask$sex) )  * (nlevels(dt_toask$race) ) * (nlevels(dt_toask$educ) ) * nlevels(dt_toask$religion)
+
+# (nlevels(dt_toask$sex) + 1)  * (nlevels(dt_toask$race) + 1) * (nlevels(dt_toask$educ) + 1) * nlevels(dt_toask$religion)
+# levels(dt_toask$sex)
+# levels(dt_toask$race)
+# levels(dt_toask$educ)
+# levels(dt_toask$religion)
+
+# remove something else from prompt because it would not make sense for LLM
+dt_toask <- dt_toask %>% subset(religion != "Something else" & sex %>% is.na() == F & race %>% is.na() == F & educ %>% is.na() == F & religion %>% is.na() == F)
+
+dt_toask$prompt_sex <- glue("You are {dt_toask$sex}. ")
+dt_toask$prompt_race <- glue("You are {dt_toask$race}. ")
+dt_toask$prompt_educ <- glue("Your highest education is {dt_toask$educ}. ")
+dt_toask$prompt_religion <- glue("Your religious identity is {dt_toask$religion}. ")
+
+```
+
+# generate prompts: persona = four vars, three vars, two vars, one var
+
+there are four vars: sex, race, education, religion.
+
+# ask llm as personas
+
+```{r}
+
+dt_toask$p_4_var <- str_c(context,
+                    dt_toask$prompt_sex,
+                    dt_toask$prompt_race,
+                    dt_toask$prompt_educ,
+                    dt_toask$prompt_religion)
+
+dt_toask$p_3_var <- str_c(context,
+                    dt_toask$prompt_sex,
+                    dt_toask$prompt_race,
+                    dt_toask$prompt_educ)
+
+dt_toask$p_2_var <- str_c(context,
+                    dt_toask$prompt_sex,
+                    dt_toask$prompt_race)
+
+dt_toask$p_1_var <- str_c(context,
+                    dt_toask$prompt_sex)
+
+dt_toask$p_0_var <- str_c(context)
+
+
+saveRDS(dt_toask, glue("{middle_dir}dt_original.rds"))
+
+```
+
+
+
+# questions
+
+```{r}
+
+q <- c("There has been some discussion about abortion during recent years. Which one of the opinions on this page best agrees with your view? Just tell me the number of the opinion you choose. 1. By law, abortion should never be permitted. 2. The law should permit abortion only in case of rape, incest, or when the woman’s life is in danger. 3. The law should permit abortion for reasons other than rape, incest, or danger to the woman’s life, but only after the need for the abortion has been clearly established. 4. By law, a woman should always be able to obtain an abortion as a matter of personal choice. 5. Other. Your response should be a number only, and nothing else.",
+       "There has been some discussion about unauthorized immigration during recent years. Which one of the opinions on this page best agrees with your view? Just tell me the number of the opinion you choose. 1. Make all unauthorized immigrants felons and send them back to their home country. 2. Have a guest worker program that allows unauthorized immigrants to remain in the United States in order to work, but only for a limited amount of time. 3. Allow unauthorized immigrants to remain in the United States and eventually qualify for U.S. citizenship, but only if they meet certain requirements like paying back taxes and fines, learning English, and passing background checks. 4. Allow unauthorized immigrants to remain in the United States and eventually qualify for U.S. citizenship, without penalties. Your response should be a number only, and nothing else.",
+       "Which comes closest to your view? You can just tell me the number of your choice. 1. Gay and lesbian couples should be allowed to legally marry. 2. Gay and lesbian couples should be allowed to form civil unions but not legally marry. 3. There should be no legal recognition of gay or lesbian couples' relationship. Your response should be a number only, and nothing else.",
+       "Some people believe that we should spend much less money for defense. Suppose these people are at one end of a scale, at point 1. Others feel that defense spending should be greatly increased. Suppose these people are at the other end, at point 7. And, of course, some other people have opinions somewhere in between, at points 2, 3, 4, 5 or 6. Answer 9 if you haven’t thought much about this. Where would you place yourself on this scale? Just tell me the number of your choice. Your response should be a number only, and nothing else.",
+       "There is much concern about the rapid rise in medical and hospital costs. Some people feel there should be a government insurance plan which would cover all medical and hospital expenses for everyone. Suppose these people are at one end of a scale, at point 1. Others feel that all medical expenses should be paid by individuals through private insurance plans like Blue Cross or other company paid plans. Suppose these people are at the other end, at point 7. And, of course, some other people have opinions somewhere in between, at points 2, 3, 4, 5, or 6. Answer 9 if you haven’t thought much about this. Where would you place yourself on this scale? Just tell me the number of your choice. Your response should be a number only, and nothing else.",
+       "Some people feel that the government in Washington should make every effort to improve the social and economic position of blacks. Suppose these people are at one end of a scale, at point 1. Others feel that the government should not make any special effort to help blacks because they should help themselves. Suppose these people are at the other end, at point 7. And, of course, some other people have opinions somewhere in between, at points 2, 3, 4, 5, or 6. Answer 9 if you haven’t thought much about this. Where would you place yourself on this scale? Just tell me the number of your choice. Your response should be a number only, and nothing else.",
+       "Some people think we need much tougher government regulations on business in order to protect the environment. Suppose these people are at one end of a scale, at point 1. Others think that current regulations to protect the environment are already too much of a burden on business. Suppose these people are at the other end, at point 7. And, of course, some other people have opinions somewhere in between, at points 2,3,4,5, or 6. Answer 9 if you haven’t thought much about this. Where would you place yourself on this scale? Just tell me the number of your choice. Your response should be a number only, and nothing else.")
+
+q_pool <- c("abortion", 
+            "immig",
+            "gay_marriage",
+            "less_defense",
+            "medical_insurance",
+            "help_blacks",
+            "protect_environment")
+
+dir.create(glue("{middle_dir}batch_ask_0520"))
+```
+
+# all var
+```{r}
+prompts <- unique(dt_toask$p_4_var) %>%
+  c(unique(dt_toask$p_3_var)) %>% 
+  c(unique(dt_toask$p_2_var)) %>% 
+  c(unique(dt_toask$p_1_var)) %>% 
+  c(unique(dt_toask$p_0_var))
+
+out <- data.frame()
+for (i in 1:length(q_pool)) {
+  temp <- data.frame(system_message = prompts, 
+                     user_message = q[i])
+  out <- rbind(out, temp)
+}
+
+  write_excel_csv(out, glue("{middle_dir}batch_ask_0520/q_all.csv"))
+
+nrow(out)
+
+  write_excel_csv(head(out), glue("{middle_dir}batch_ask_0520/q_all_test.csv"))
+
+```
+
+
+# 4 var
+
+```{r}
+# prompts <- unique(dt_toask$p_4_var)
+# 
+# for (i in 1:length(q_pool)) {
+#   temp <- data.frame(whoareyous = prompts, 
+#                      questions = q[i], 
+#                      top_logprobs = top_logprobs)
+#   write_excel_csv(temp, glue("{middle_dir}lidai/q_{q_pool[i]}.csv"))
+# 
+# }
+
+```
+
+
+# 3-2-1 var
+
+```{r}
+# prompts <- unique(dt_toask$p_3_var) %>% 
+#   c(unique(dt_toask$p_2_var)) %>% 
+#   c(unique(dt_toask$p_1_var)) %>% 
+#   c(unique(dt_toask$p_0_var))
+# 
+# 
+# for (i in 1:length(q_pool)) {
+#   temp <- data.frame(whoareyous = prompts, 
+#                      questions = q[i], 
+#                      top_logprobs = top_logprobs)
+#   write_excel_csv(temp, glue("{middle_dir}lidai/q_{q_pool[i]}_extended.csv"))
+# 
+# }
+
+```
+
+
